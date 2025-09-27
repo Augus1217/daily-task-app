@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日工作管理系統</title>
+    <style>
+        /* --- 全局樣式 --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; } 
+        body { font-family: 'Microsoft JhengHei', Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; overflow: hidden; } 
+
+        /* --- 主容器 Grid 佈局 --- */
+        .container { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto 1fr; gap: 30px; max-width: 1400px; height: calc(100vh - 40px); margin: 0 auto; background: rgba(255, 255, 255, 0.95); border-radius: 20px; padding: 30px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1); backdrop-filter: blur(10px); } 
+        .header { grid-column: 1 / -1; text-align: center; } 
+        .main-content { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; }
+        .sidebar { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; min-height: 0; }
+
+        /* --- 元件樣式 --- */
+        .header h1 { color: #333; font-size: 2.5em; margin-bottom: 10px; background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .greeting-display { font-size: 1.1em; color: #555; margin-bottom: 15px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        .time-display { font-family: 'Consolas', 'Menlo', 'Courier New', monospace; background-color: rgba(0,0,0,0.05); padding: 2px 10px; border-radius: 8px; font-weight: 600; color: #333; }
+        .date-display { font-size: 1.2em; color: #666; } 
+        
+        .add-task-section { padding: 20px; background: rgba(255, 255, 255, 0.8); border-radius: 15px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1); } 
+        .input-grid { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr 1fr; gap: 10px; align-items: center; } 
+        .task-input, .link-input { padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 12px; font-size: 16px; transition: all 0.3s ease; width: 100%; } 
+        .task-input:focus, .link-input:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1); } 
+        .add-btn { grid-column: 2; grid-row: 1 / 3; padding: 25px 20px; background: linear-gradient(45deg, #667eea, #764ba2); color: white; border: none; border-radius: 12px; font-size: 16px; cursor: pointer; transition: all 0.3s ease; white-space: nowrap; display: flex; align-items: center; justify-content: center; min-height: 90px; } 
+        .add-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3); } 
+        
+        .task-list { list-style: none; padding-right: 10px; } 
+        .task-item { background: white; margin-bottom: 15px; padding: 18px 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08); transition: all 0.3s ease; border-left: 4px solid #667eea; position: relative; overflow: hidden; cursor: pointer; } 
+        .task-item:hover { transform: translateX(3px); box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15); } 
+        .task-item.completed { background: linear-gradient(135deg, #a8e6cf 0%, #88d8a3 100%); text-decoration: line-through; opacity: 0.7; color: #555; border-left-color: #4caf50; } 
+        .task-content { display: flex; align-items: center; gap: 15px; pointer-events: none; } 
+        .task-text { flex: 1; font-size: 18px; font-weight: 500; } 
+        .task-actions { display: flex; gap: 10px; align-items: center; pointer-events: all; } 
+        .btn { padding: 8px 12px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; } 
+        .btn-link, .btn-edit { color: white; }
+        .btn-link { background: linear-gradient(45deg, #4CAF50, #45a049); } .btn-link:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3); } 
+        .btn-edit { background: linear-gradient(45deg, #FF9800, #F57C00); } .btn-edit:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255, 152, 0, 0.3); } 
+        .btn-disabled { background: #ccc; color: #666; cursor: not-allowed; } 
+        
+        .timer-module { padding: 20px; background: rgba(255, 255, 255, 0.8); border-radius: 15px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: center; min-height: 200px; }
+        .timer-mode-switcher { display: flex; justify-content: center; gap: 30px; margin-bottom: 15px; border-bottom: 2px solid #eee; }
+        .timer-mode-btn { padding: 10px; border: none; background-color: transparent; color: #666; font-weight: 600; font-size: 1.1em; cursor: pointer; transition: all 0.3s ease; position: relative; }
+        .timer-mode-btn::after { content: ''; position: absolute; bottom: -2px; left: 0; right: 0; height: 3px; background-color: #764ba2; transform: scaleX(0); transition: transform 0.3s ease; }
+        .timer-mode-btn.active { color: #764ba2; }
+        .timer-mode-btn.active::after { transform: scaleX(1); }
+        .timer-display-wrapper { position: relative; margin-bottom: 20px; cursor: pointer; padding: 10px 0; }
+        .timer-display, .timer-inputs input { font-family: 'Consolas', 'Menlo', 'Courier New', monospace; }
+        .timer-display { font-size: 3em; font-weight: 600; color: #333; letter-spacing: 2px; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .timer-display .ms { font-size: 0.5em; color: #888; }
+        .timer-inputs { display: flex; justify-content: center; align-items: center; gap: 5px; }
+        .timer-inputs input { width: 65px; text-align: center; font-size: 2.8em; padding: 5px; border-radius: 8px; border: none; background-color: rgba(0,0,0,0.05); -moz-appearance: textfield; }
+        .timer-inputs input::-webkit-outer-spin-button, .timer-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .timer-inputs span { font-size: 2.8em; color: #ccc; }
+        .timer-controls { display: flex; justify-content: center; gap: 15px; }
+        /* 【修正】微調按鈕 padding，讓它更緊湊 */
+        .timer-button { padding: 10px 25px; font-size: 1em; font-weight: 600; border: none; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; }
+        .timer-button.start { background: linear-gradient(45deg, #4CAF50, #45a049); color: white; }
+        .timer-button.pause { background: linear-gradient(45deg, #FF9800, #F57C00); color: white; }
+        .timer-button.reset { background: linear-gradient(45deg, #6c757d, #5a6268); color: white; }
+        .timer-button:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        
+        .progress-section { padding: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); border-radius: 15px; color: white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); } 
+        .progress-text { font-size: 1.2em; margin-bottom: 10px; word-break: break-all; } 
+        .progress-bar { background: rgba(255, 255, 255, 0.3); height: 12px; border-radius: 6px; overflow: hidden; margin: 10px 0; } 
+        .progress-fill { background: white; height: 100%; border-radius: 6px; transition: width 0.3s ease; width: 0%; } 
+        
+        .modal-overlay, .notification { position: fixed; z-index: 1000; }
+        .modal-overlay{top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}.modal{background:#fff;border-radius:20px;padding:30px;width:90%;max-width:500px;box-shadow:0 20px 40px rgba(0,0,0,.3);animation:modalSlideIn .3s ease}@keyframes modalSlideIn{from{opacity:0;transform:translateY(-50px) scale(.9)}to{opacity:1;transform:translateY(0) scale(1)}}.modal-header{text-align:center;margin-bottom:25px}.modal-title{font-size:1.5em;color:#333;margin-bottom:5px}.modal-subtitle{color:#666;font-size:.9em}.modal-form{display:flex;flex-direction:column;gap:20px}.form-group{display:flex;flex-direction:column;gap:8px}.form-label{font-weight:500;color:#333;font-size:14px}.form-input{padding:12px 16px;border:2px solid #e0e0e0;border-radius:10px;font-size:16px;transition:all .3s ease}.form-input:focus{outline:0;border-color:#667eea;box-shadow:0 0 0 3px rgba(102,126,234,.1)}.modal-actions{display:flex;gap:15px;justify-content:center;margin-top:10px}.modal-btn{padding:12px 25px;border:none;border-radius:10px;font-size:16px;cursor:pointer;transition:all .3s ease;font-weight:500;display:flex;align-items:center;gap:8px}.modal-btn-primary{background:linear-gradient(45deg,#4caf50,#45a049);color:#fff}.modal-btn-secondary{background:linear-gradient(45deg,#6c757d,#5a6268);color:#fff}.modal-btn-danger{background:linear-gradient(45deg,#dc3545,#c82333);color:#fff}.modal-btn:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,.2)}.hidden{display:none}.delete-confirm-text{text-align:center;font-size:1.1em;margin-bottom:25px;line-height:1.6}.delete-confirm-text strong{color:#c82333;font-weight:600}.notification{top:20px;right:20px;padding:15px 20px;border-radius:10px;color:#fff;font-weight:500;box-shadow:0 5px 15px rgba(0,0,0,.2);animation:slideInRight .3s ease;max-width:350px}.notification.error{background:linear-gradient(45deg,#ff6b6b,#ee5a52)}.notification.success{background:linear-gradient(45deg,#4ecdc4,#44a08d)}.notification.warning{background:linear-gradient(45deg,#feca57,#ff9ff3)}@keyframes slideInRight{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}@keyframes slideOutRight{from{transform:translateX(0);opacity:1}to{transform:translateX(100%);opacity:0}}.notification.fade-out{animation:slideOutRight .3s ease}
+
+        @media (max-width: 1024px) { body { overflow: auto; } .container { display: flex; flex-direction: column; height: auto; max-width: 800px; } .main-content, .sidebar { margin-top: 30px; } }
+        @media (max-width: 600px) { .input-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr auto; } .task-input, .link-input { grid-column: 1; grid-row: auto; } .add-btn { grid-column: 1; grid-row: 3; min-height: 50px; } .task-content { flex-direction: column; align-items: flex-start; gap: 10px; } .task-actions { align-self: flex-end; } .timer-display { font-size: 2.5em; } .timer-inputs input { font-size: 2.3em; width: 55px; } .timer-inputs span { font-size: 2.3em; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>📋 每日工作管理</h1>
+            <div id="greetingDisplay" class="greeting-display">
+                <span id="greetingTextContainer"></span>
+                <span id="currentTime" class="time-display"></span>
+            </div>
+            <div class="date-display" id="currentDate"></div>
+        </header>
+
+        <main class="main-content">
+            <ul class="task-list" id="taskList"></ul>
+        </main>
+        
+        <aside class="sidebar">
+            <div class="add-task-section">
+                <div class="input-grid">
+                    <input type="text" class="task-input" id="taskInput" placeholder="新增工作項目..." maxlength="50">
+                    <input type="url" class="link-input" id="linkInput" placeholder="相關鏈結（選填）...">
+                    <button class="add-btn" onclick="addTask()">新增<br>工作</button>
+                </div>
+            </div>
+
+            <div class="timer-module">
+                <div class="timer-mode-switcher">
+                    <button id="timerModeBtn" class="timer-mode-btn" onclick="switchMode('timer')">計時器</button>
+                    <button id="stopwatchModeBtn" class="timer-mode-btn" onclick="switchMode('stopwatch')">碼錶</button>
+                </div>
+                <div id="timerDisplayWrapper" class="timer-display-wrapper" onclick="showTimerInputs()">
+                    <div id="timerDisplay" class="timer-display">00:00:00</div>
+                    <div id="timerInputs" class="timer-inputs hidden">
+                        <input type="number" id="hoursInput" min="0" max="99" oninput="this.value = this.value.slice(0, 2)"><span>:</span>
+                        <input type="number" id="minutesInput" min="0" max="59" oninput="this.value = this.value.slice(0, 2)"><span>:</span>
+                        <input type="number" id="secondsInput" min="0" max="59" oninput="this.value = this.value.slice(0, 2)">
+                    </div>
+                </div>
+                <div class="timer-controls">
+                    <button id="timerToggleButton" class="timer-button start" onclick="toggleCurrentMode()">▶️ 開始</button>
+                    <button id="timerResetButton" class="timer-button reset" onclick="resetCurrentMode()">🔄 歸零</button>
+                </div>
+            </div>
+
+            <div class="progress-section">
+                <div class="progress-text" id="progressText">今日進度: 0/0</div>
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                <div id="motivationText">開始您的一天吧！</div>
+            </div>
+            
+            <!-- 【修改】刪除了原本在這裡的 reset-info div -->
+        </aside>
+    </div>
+
+    <div id="editModal" class="modal-overlay hidden"><div class="modal"><div class="modal-header"><h2 class="modal-title">✏️ 編輯工作項目</h2><p class="modal-subtitle">修改工作名稱和相關鏈結</p></div><form class="modal-form" onsubmit="saveTaskEdit(); return false;"><div class="form-group"><label class="form-label">工作名稱</label><input type="text" id="editTaskName" class="form-input" placeholder="請輸入工作名稱" maxlength="50" required></div><div class="form-group"><label class="form-label">相關鏈結</label><input type="url" id="editTaskLink" class="form-input" placeholder="https://example.com (選填)"></div><div class="modal-actions"><button type="submit" class="modal-btn modal-btn-primary">💾 儲存修改</button><button type="button" class="modal-btn modal-btn-secondary" onclick="closeEditModal()">❌ 取消</button><button type="button" class="modal-btn modal-btn-danger" onclick="openDeleteConfirmModal(event)">🗑️ 刪除項目</button></div></form></div></div>
+    <div id="deleteConfirmModal" class="modal-overlay hidden"><div class="modal"><div class="modal-header"><h2 class="modal-title">⚠️ 確認刪除</h2><p class="modal-subtitle">此操作無法復原</p></div><div class="delete-confirm-text">您確定要刪除工作項目：<br><strong><span id="deleteTaskName"></span></strong>？</div><div class="modal-actions"><button type="button" class="modal-btn modal-btn-danger" onclick="deleteTask()">✔️ 是的，刪除</button><button type="button" class="modal-btn modal-btn-secondary" onclick="closeDeleteConfirmModal()">❌ 不，取消</button></div></div></div>
+
+    <script>
+        const Store = require('electron-store').default;
+        const store = new Store();
+        
+        const defaultTasks = [ { text: '演算法', link: 'https://www.youtube.com/@OfficialSCIST/playlists' }, { text: '協作平台', link: 'https://sites.google.com/d/1BWimkFIutF94sEitYE9FABl2HF4yG0tQ/p/1yhkEhoSL_mvtLAeMdm2_34Z5ai6t2r2O/edit' }, { text: '日記', link: '' }, { text: '運動', link: '' }, { text: '打電動', link: '' }, { text: '寫程式', link: 'https://zerojudge.tw/' } ];
+        
+        let tasks = [], lastResetDate = '', editingTaskId = null, lastGreetingText = '';
+        let timerMode = 'timer', timerSetSeconds = 0, timerRemainingSeconds = 0, isTimerRunning = false, timerIntervalId = null;
+        let stopwatchElapsedSeconds = 0, isStopwatchRunning = false, stopwatchIntervalId = null;
+        let isEditingTime = false;
+        
+        const DOMElements = {};
+        function cacheDOMElements() { const ids = ['currentTime','greetingTextContainer','currentDate','taskList','taskInput','linkInput','timerModeBtn','stopwatchModeBtn','timerDisplayWrapper','timerDisplay','timerInputs','hoursInput','minutesInput','secondsInput','timerToggleButton','timerResetButton','progressText','progressFill','motivationText','editModal','deleteConfirmModal','editTaskName','editTaskLink','deleteTaskName']; ids.forEach(id => DOMElements[id] = document.getElementById(id)); }
+        
+        function setupEventListeners() {
+            DOMElements.taskInput.addEventListener('keypress', e => e.key === 'Enter' && addTask());
+            DOMElements.linkInput.addEventListener('keypress', e => e.key === 'Enter' && addTask());
+            DOMElements.editModal.addEventListener('click', e => e.target === e.currentTarget && closeEditModal());
+            DOMElements.deleteConfirmModal.addEventListener('click', e => e.target === e.currentTarget && closeDeleteConfirmModal());
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (isEditingTime) hideTimerInputs(false); else if (!DOMElements.deleteConfirmModal.classList.contains('hidden')) closeDeleteConfirmModal(); else if (!DOMElements.editModal.classList.contains('hidden')) closeEditModal(); } });
+        }
+        
+        function init() {
+            cacheDOMElements(); 
+            setupEventListeners();
+            updateDate(); 
+            updateGreetingAndTime(); 
+            loadState(); 
+            renderTasks(); 
+            updateProgress();
+            
+            setInterval(updateGreetingAndTime, 1000); 
+            setInterval(checkDailyReset, 60000);
+        }
+
+        function updateGreetingAndTime() {
+            const now = new Date();
+            DOMElements.currentTime.textContent = now.toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const currentHour = now.getHours();
+            let greetingIcon = '', greetingText = '';
+            if (currentHour >= 5 && currentHour < 9) { greetingIcon = '☀️'; greetingText = '早安！'; } 
+            else if (currentHour >= 9 && currentHour < 12) { greetingIcon = '☕'; greetingText = '上午好！'; } 
+            else if (currentHour >= 12 && currentHour < 14) { greetingIcon = '🍔'; greetingText = '午安！'; } 
+            else if (currentHour >= 14 && currentHour < 18) { greetingIcon = '💪'; greetingText = '下午好！'; } 
+            else if (currentHour >= 18 && currentHour < 22) { greetingIcon = '✨'; greetingText = '晚上好！'; } 
+            else { greetingIcon = '🌙'; greetingText = '夜深了！'; }
+            const fullGreeting = `<span>${greetingIcon}</span> <span>${greetingText}</span>`;
+            if (fullGreeting !== lastGreetingText) { DOMElements.greetingTextContainer.innerHTML = fullGreeting; lastGreetingText = fullGreeting; }
+        }
+
+        function switchMode(newMode) {
+            if (isEditingTime) hideTimerInputs(true);
+            timerMode = newMode;
+            if (isTimerRunning) toggleTimer();
+            if (isStopwatchRunning) toggleStopwatch();
+            DOMElements.timerModeBtn.classList.toggle('active', newMode === 'timer');
+            DOMElements.stopwatchModeBtn.classList.toggle('active', newMode === 'stopwatch');
+            updateDisplay(); updateToggleButtonUI(); saveState();
+        }
+
+        function toggleCurrentMode() { if (timerMode === 'timer') toggleTimer(); else toggleStopwatch(); }
+        function resetCurrentMode() { if (timerMode === 'timer') resetTimer(); else resetStopwatch(); }
+
+        function formatTime(seconds, includeMs = false) {
+            const totalS = Math.floor(seconds);
+            const h = Math.floor(totalS / 3600).toString().padStart(2, '0');
+            const m = Math.floor((totalS % 3600) / 60).toString().padStart(2, '0');
+            const s = (totalS % 60).toString().padStart(2, '0');
+            let timeString = `${h}:${m}:${s}`;
+            if (includeMs) {
+                const ms = Math.floor((seconds - totalS) * 1000).toString().padStart(3, '0');
+                timeString += `<span class="ms">.${ms}</span>`;
+            }
+            return timeString;
+        }
+        
+        function updateDisplay() {
+            if (isEditingTime) return;
+            DOMElements.timerDisplay.innerHTML = timerMode === 'timer' ? formatTime(timerRemainingSeconds) : formatTime(stopwatchElapsedSeconds, true);
+        }
+        
+        function updateToggleButtonUI() {
+            const button = DOMElements.timerToggleButton;
+            const isRunning = timerMode === 'timer' ? isTimerRunning : isStopwatchRunning;
+            button.textContent = isRunning ? '⏸️ 暫停' : '▶️ 開始';
+            button.classList.toggle('start', !isRunning);
+            button.classList.toggle('pause', isRunning);
+        }
+
+        function showTimerInputs() {
+            if (timerMode !== 'timer' || isTimerRunning || isEditingTime) return;
+            isEditingTime = true;
+            DOMElements.timerDisplay.classList.add('hidden');
+            DOMElements.timerInputs.classList.remove('hidden');
+            const h = Math.floor(timerSetSeconds / 3600), m = Math.floor((timerSetSeconds % 3600) / 60), s = timerSetSeconds % 60;
+            DOMElements.hoursInput.value = h || ''; DOMElements.minutesInput.value = m || ''; DOMElements.secondsInput.value = s || '';
+            DOMElements.hoursInput.focus();
+            document.addEventListener('keydown', handleTimeInputKeydown);
+            document.addEventListener('click', handleOutsideTimeInputClick, true);
+        }
+
+        function hideTimerInputs(set = false) {
+            if (!isEditingTime) return;
+            isEditingTime = false;
+            document.removeEventListener('keydown', handleTimeInputKeydown);
+            document.removeEventListener('click', handleOutsideTimeInputClick, true);
+
+            if (set) {
+                const h = parseInt(DOMElements.hoursInput.value) || 0;
+                const m = parseInt(DOMElements.minutesInput.value) || 0;
+                const s = parseInt(DOMElements.secondsInput.value) || 0;
+                timerSetSeconds = (h * 3600) + (m * 60) + s;
+                timerRemainingSeconds = timerSetSeconds;
+                showNotification('計時器已設定！', 'success');
+            }
+            
+            updateDisplay();
+            DOMElements.timerInputs.classList.add('hidden');
+            DOMElements.timerDisplay.classList.remove('hidden');
+            saveState(); // 確保無論設定與否，狀態都儲存
+        }
+        
+        function handleTimeInputKeydown(e) { if (e.key === 'Enter') hideTimerInputs(true); else if (e.key === 'Escape') hideTimerInputs(false); }
+        function handleOutsideTimeInputClick(e) { if (!DOMElements.timerDisplayWrapper.contains(e.target)) hideTimerInputs(false); }
+        
+        function toggleTimer() {
+            if (isEditingTime) hideTimerInputs(true);
+            if (timerSetSeconds <= 0 && timerRemainingSeconds <= 0) return showNotification('請點擊時間設定倒數！', 'warning');
+            isTimerRunning = !isTimerRunning;
+            if (isTimerRunning) {
+                const targetTime = Date.now() + timerRemainingSeconds * 1000;
+                timerIntervalId = setInterval(() => {
+                    timerRemainingSeconds = Math.max(0, (targetTime - Date.now()) / 1000);
+                    updateDisplay();
+                    if (timerRemainingSeconds <= 0) {
+                        clearInterval(timerIntervalId); isTimerRunning = false;
+                        updateToggleButtonUI(); showNotification('計時結束！', 'success');
+                    }
+                }, 100);
+            } else {
+                clearInterval(timerIntervalId);
+            }
+            updateToggleButtonUI(); saveState();
+        }
+        
+        function resetTimer() {
+            if (isTimerRunning) { clearInterval(timerIntervalId); isTimerRunning = false; }
+            timerRemainingSeconds = timerSetSeconds;
+            updateDisplay(); updateToggleButtonUI(); saveState();
+        }
+
+        function toggleStopwatch() {
+            isStopwatchRunning = !isStopwatchRunning;
+            if (isStopwatchRunning) {
+                const startTime = Date.now() - stopwatchElapsedSeconds * 1000;
+                stopwatchIntervalId = setInterval(() => { stopwatchElapsedSeconds = (Date.now() - startTime) / 1000; updateDisplay(); }, 50);
+            } else {
+                clearInterval(stopwatchIntervalId);
+            }
+            updateToggleButtonUI(); saveState();
+        }
+        
+        function resetStopwatch() {
+            if (isStopwatchRunning) { clearInterval(stopwatchIntervalId); isStopwatchRunning = false; }
+            stopwatchElapsedSeconds = 0;
+            updateDisplay(); updateToggleButtonUI(); saveState();
+        }
+
+        function saveState() { store.set({ tasks, lastResetDate, timerMode, timerSetSeconds, timerRemainingSeconds, stopwatchElapsedSeconds }); }
+        
+        function resetState() {
+            tasks = defaultTasks.map(task => ({ id: Date.now() + Math.random(), text: task.text, link: task.link || '', completed: false }));
+            lastResetDate = new Date().toDateString();
+            if(isTimerRunning) { clearInterval(timerIntervalId); isTimerRunning = false; }
+            if(isStopwatchRunning) { clearInterval(stopwatchIntervalId); isStopwatchRunning = false; }
+            timerSetSeconds = 0; timerRemainingSeconds = 0; stopwatchElapsedSeconds = 0;
+            saveState();
+            switchMode('timer');
+        }
+
+        function loadState() {
+            const today = new Date().toDateString();
+            const storedState = store.get() || {};
+            if (storedState.lastResetDate !== today || !Array.isArray(storedState.tasks)) {
+                resetState();
+            } else {
+                tasks = storedState.tasks; lastResetDate = storedState.lastResetDate;
+                timerMode = storedState.timerMode || 'timer';
+                timerSetSeconds = storedState.timerSetSeconds || 0; timerRemainingSeconds = storedState.timerRemainingSeconds || 0;
+                stopwatchElapsedSeconds = storedState.stopwatchElapsedSeconds || 0;
+            }
+            switchMode(timerMode);
+        }
+        
+        function addTask() { const taskText = DOMElements.taskInput.value.trim(); if (taskText === '') return showNotification('請輸入工作內容！', 'warning'); tasks.push({ id: Date.now(), text: taskText, link: DOMElements.linkInput.value.trim(), completed: false }); saveState(); renderTasks(); updateProgress(); DOMElements.taskInput.value = ''; DOMElements.linkInput.value = ''; showNotification('工作項目新增成功！', 'success'); }
+        function toggleTask(taskId) { const task = tasks.find(t => t.id === taskId); if (task) { task.completed = !task.completed; saveState(); renderTasks(); updateProgress(); } }
+        function saveTaskEdit() { const task = tasks.find(t => t.id === editingTaskId); if (task) { task.text = DOMElements.editTaskName.value.trim(); task.link = DOMElements.editTaskLink.value.trim(); saveState(); renderTasks(); closeEditModal(); showNotification('工作項目已更新！', 'success'); } }
+        function deleteTask() { tasks = tasks.filter(t => t.id !== editingTaskId); saveState(); renderTasks(); updateProgress(); closeDeleteConfirmModal(); closeEditModal(); showNotification('工作項目已刪除！', 'success'); }
+        
+        function renderTasks() { 
+            DOMElements.taskList.innerHTML = ''; if (!Array.isArray(tasks)) { resetState(); renderTasks(); return; }
+            tasks.forEach(task => { 
+                const li = document.createElement('li');
+                li.className = `task-item ${task.completed ? 'completed' : ''}`;
+                li.onclick = () => toggleTask(task.id);
+                li.innerHTML = `<div class="task-content"><div class="task-text">${task.text}</div><div class="task-actions"><button class="btn ${task.link ? 'btn-link' : 'btn-disabled'}" onclick="openLink(event, '${task.link}')">🔗 ${task.link ? '前往' : '無鏈結'}</button><button class="btn btn-edit" onclick="editTask(event, ${task.id})">✏️ 編輯</button></div></div>`;
+                DOMElements.taskList.appendChild(li); 
+            }); 
+        }
+
+        function updateProgress() { if (!Array.isArray(tasks)) return; const totalTasks = tasks.length, completedTasks = tasks.filter(task => task.completed).length; const progress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0; DOMElements.progressText.textContent = `今日進度: ${completedTasks}/${totalTasks}`; DOMElements.progressFill.style.width = `${progress}%`; const motivationElement = DOMElements.motivationText; if (totalTasks > 0 && progress === 100) motivationElement.textContent = '🎉 恭喜！'; else if (progress >= 50) motivationElement.textContent = '做得很棒！'; else if (completedTasks > 0) motivationElement.textContent = '很好的開始！'; else motivationElement.textContent = '開始您的一天吧！'; }
+        function showNotification(message, type = 'success') { const existing = document.querySelector('.notification'); if (existing) existing.remove(); const n = document.createElement('div'); n.className = `notification ${type}`; n.textContent = message; document.body.appendChild(n); setTimeout(() => { if (n.parentElement) { n.classList.add('fade-out'); setTimeout(() => n.remove(), 300); } }, 3000); }
+        function openLink(event, link) { event.stopPropagation(); if (link) window.open(link, '_blank'); }
+        function editTask(event, taskId) { event.stopPropagation(); const task = tasks.find(t => t.id === taskId); if (!task) return; editingTaskId = taskId; DOMElements.editTaskName.value = task.text; DOMElements.editTaskLink.value = task.link || ''; DOMElements.editModal.classList.remove('hidden'); }
+        function closeEditModal() { DOMElements.editModal.classList.add('hidden'); editingTaskId = null; }
+        function openDeleteConfirmModal(event) { event.stopPropagation(); const task = tasks.find(t => t.id === editingTaskId); if (!task) return; DOMElements.deleteTaskName.textContent = task.text; DOMElements.deleteConfirmModal.classList.remove('hidden'); }
+        function closeDeleteConfirmModal() { DOMElements.deleteConfirmModal.classList.add('hidden'); }
+        function updateDate() { const now = new Date(); const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }; DOMElements.currentDate.textContent = now.toLocaleDateString('zh-TW', options); }
+        
+        window.onload = init;
+    </script>
+</body>
+</html>
